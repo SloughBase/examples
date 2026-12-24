@@ -24,7 +24,7 @@ The script downloads only the 100 public input files at the pinned v0.1.0 revisi
 1. Load one row per star with its observations and empty predictions. Create a single fork point and three named children.
 2. Each worker reads its own branch and writes all predictions in one transaction. The built-in workers run Lomb–Scargle period searches using combined, red or green observations, falling back to combined data for sparse bands. Class labels are illustrative heuristics with limited coverage.
 3. Run the printed cross-branch SQL join from main. Check all 100 IDs and verify the prediction columns on main stayed empty.
-4. Pick the candidate with the most support per star. Support includes itself and candidates with matching class and period within 2% relative to the larger period. Ties favor combined, then red, then green. Inspect support 1 first. Agreement does not establish accuracy.
+4. Pick the candidate with the most support per star. The built-in red and green workers fall back to combined data below 30 observations. The red_fallback and green_fallback columns record these copies, which cannot vote or win. External launchers provide their own predictions and are treated as separate votes. Support includes the eligible candidate itself and candidates with matching class and period within 2% relative to the larger period. Ties favor combined, then red, then green. Inspect support 1 first. Agreement does not establish accuracy.
 
 `output.csv` is the submission. `comparison.csv` records all votes and the chosen worker. Reuse the printed SQL in psql to investigate individual targets. The branches remain available until you retire the disposable database. Stop the server with Ctrl-C when finished.
 

@@ -1,10 +1,13 @@
 """Host-side Harbor adapter for variable-star-vetting only."""
-import asyncio
 import os
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from harbor.agents.base import BaseAgent
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runner_lifecycle import run_group
 
 
 class StarSwarm(BaseAgent):
@@ -35,15 +38,6 @@ class StarSwarm(BaseAgent):
                 cmd.extend(["--agent", os.environ["STARS_AGENT"]])
             self.logs_dir.mkdir(exist_ok=True, parents=True)
             with (self.logs_dir / "swarm.log").open("w") as log:
-                proc = await asyncio.create_subprocess_exec(
-                    *cmd, stdout=log, stderr=asyncio.subprocess.STDOUT)
-                try:
-                    if await proc.wait():
-                        raise RuntimeError("Star swarm failed. See swarm.log")
-                except asyncio.CancelledError:
-                    if proc.returncode is None:
-                        proc.kill()
-                        await proc.wait()
-                    raise
+                await run_group(cmd, log)
             (self.logs_dir / "comparison.csv").write_bytes((out / "comparison.csv").read_bytes())
             await environment.upload_file(out / "output.csv", "/root/results/output.csv")

@@ -21,6 +21,7 @@ class Examples(unittest.TestCase):
 
     def test_swarm(self):
         out, summary = self.run_demo("science-swarm")
+        self.assertEqual(summary["solar_disagreements"], [10])
         self.assertEqual(summary["rejected"], [10, 11])
         with (out / "flagged_rows.csv").open() as f:
             rows = list(csv.reader(f))
@@ -31,6 +32,8 @@ class Examples(unittest.TestCase):
         out, summary = self.run_demo("rl-rollouts")
         group = json.loads((out / "rollouts.json").read_text())
         self.assertEqual(len({r["branch"] for r in group}), 32)
+        selections = json.loads((out / "comparison.json").read_text())
+        self.assertEqual(len({tuple(ids) for ids in selections.values()}), 7)
         self.assertAlmostEqual(sum(r["centered_reward"] for r in group), 0)
         self.assertTrue(0 < summary["mean_fixture_f1"] < 1)
 

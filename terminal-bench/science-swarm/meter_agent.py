@@ -1,11 +1,13 @@
 """Optional host-side Harbor agent for the pinned smart-meter-audit task."""
-import asyncio
 import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
 from harbor.agents.base import BaseAgent
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runner_lifecycle import run_group
 
 
 class MeterSwarm(BaseAgent):
@@ -36,16 +38,7 @@ class MeterSwarm(BaseAgent):
                 cmd.extend(["--agent", os.environ["METER_AGENT"]])
             self.logs_dir.mkdir(parents=True, exist_ok=True)
             with (self.logs_dir / "meter.log").open("w") as log:
-                proc = await asyncio.create_subprocess_exec(
-                    *cmd, stdout=log, stderr=asyncio.subprocess.STDOUT)
-                try:
-                    if await proc.wait():
-                        raise RuntimeError("See meter.log")
-                except asyncio.CancelledError:
-                    if proc.returncode is None:
-                        proc.kill()
-                        await proc.wait()
-                    raise
+                await run_group(cmd, log)
             for name in ("summary.json", "comparison.json", "checkpoint.json"):
                 (self.logs_dir / name).write_bytes((out / name).read_bytes())
             await environment.exec(command="mkdir -p /app/output")

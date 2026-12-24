@@ -9,7 +9,7 @@ python3 checkpoint-replay/run.py --out runs/replay
 ```
 
 - [Science swarm](science-swarm/README.md) produces one CSV from complementary roles.
-- [RL rollouts](rl-rollouts/README.md) keeps every alternative and computes a group of rewards.
+- [RL rollouts](rl-rollouts/README.md) sweeps 32 thresholds and computes centered fixture rewards.
 - [Checkpoint replay](checkpoint-replay/README.md) creates new children after a failed investigation.
 - [Variable star](variable-star/README.md) is a separate astronomy tutorial using the v0.1.0 release and its own CLI.
 
@@ -19,9 +19,11 @@ The three meter examples use [smart-meter-audit](https://github.com/harbor-frame
 
 [Meter preprocessing](meter.py) reads the public inputs once per run. It uses the customer list and peak event calendar, streams interval readings into household-day summaries, and checks recorded event consumption against interval totals. It treats timestamps as interval ends and handles two documented source-wide exceptions. Only candidate evidence goes into SloughBase. The full raw extract remains in files. The four simple detectors cover a subset of faults and can miss valid answers.
 
-[The shared runner](lab.py) creates a unique table on main and one fork point. Workers read the inherited rows and update their own flags. A cross-branch query checks the results against every worker's reported decisions. The runner then verifies that the parent rows are unchanged.
+[The shared runner](lab.py) creates a unique table on main and one fork point. Workers read the inherited rows and update their own flags. A cross-branch query checks the results against every worker's reported decisions. The runner verifies that the final parent rows match the checkpoint. Replay temporarily changes a parent flag to distinguish the checkpoint from current main.
 
 ## Public inputs
+
+The upstream meter task credits Smart Grid, Smart City under [CC BY 3.0 AU](https://creativecommons.org/licenses/by/3.0/au/), and the star task credits the Zwicky Transient Facility (ZTF). The repository’s Apache license does not cover these datasets.
 
 ```sh
 python3 science-swarm/run.py --download --out runs/public

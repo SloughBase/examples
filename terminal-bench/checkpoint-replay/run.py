@@ -11,9 +11,17 @@ def replay(lab):
     bad = lab.flags(failed)
     if bad != set(lab.original):
         raise RuntimeError("Failed to reproduce over-flagging")
-    # Create these only after the bad write, from the original fork point.
-    branches = lab.children(["strict", "sensitive"])
-    results = lab.parallel([(branches[0], "all", .5), (branches[1], "all", .1)])
+    # A fresh fork of current main would inherit this marker and fail decide().
+    lab.sql(f"UPDATE {lab.table} SET flagged=1 WHERE id=1")
+    if lab.flags("main") != {1}:
+        raise RuntimeError("Missing post-checkpoint marker")
+    try:
+        branches = lab.children(["strict", "sensitive"])
+        results = lab.parallel([(branches[0], "all", .5), (branches[1], "all", .1)])
+        if lab.flags("main") != {1}:
+            raise RuntimeError("Replay changed the parent marker")
+    finally:
+        lab.sql(f"UPDATE {lab.table} SET flagged=0 WHERE id=1")
     if lab.flags(failed) != bad:
         raise RuntimeError("Replay overwrote the failed investigation")
     lab.compare([failed, *branches])

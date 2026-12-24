@@ -11,13 +11,18 @@ import math
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import re
+import signal
 import subprocess
+import sys
 import time
 from urllib.request import urlopen
 from uuid import uuid4
 
 import numpy as np
 from astropy.timeseries import LombScargle
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runner_lifecycle import run_workers, terminate
 
 REV = "f81afac4f11048e77a15dfc8fb1dbfb897fea0ce"
 URL = (f"https://raw.githubusercontent.com/harbor-framework/terminal-bench-science/{REV}/"
@@ -67,6 +72,9 @@ def fork(*command):
     )
 
 
+MIN_BAND = 30
+
+
 def predict(rows, mode):
     """Illustrative period search and rough labels, deliberately simple."""
     band = np.array([r[3] for r in rows])
@@ -74,7 +82,7 @@ def predict(rows, mode):
     for b in set(band):
         y[band == b] -= np.median(y[band == b])
     mask = band == {"red": "r", "green": "g"}.get(mode, "")
-    if mask.sum() >= 30:
+    if mask.sum() >= MIN_BAND:
         t, y, err = t[mask], y[mask], err[mask]
     err = np.maximum(err, 0.005)
     if np.std(y) < 1.3 * np.median(err):
@@ -133,13 +141,17 @@ def worker(mode):
         updates.append(f"UPDATE {table} SET label='{label}', days={days:.15g} WHERE id={int(i)}")
     sql("BEGIN;\n" + ";\n".join(updates) + ";\nCOMMIT", branch)
     print(branch, "finished", flush=True)
+    if args.agent or mode == "combined":
+        return set()
+    band = {"red": "r", "green": "g"}[mode]
+    return {i for i, rows in curves.items() if sum(r[3] == band for r in rows) < MIN_BAND}
 
 
 def agree(a, b):
     return a[0] == b[0] and math.isclose(a[1], b[1], rel_tol=.02)
 
 
-def collect():
+def collect(fallbacks):
     query = f"""SELECT c.id,c.label,c.days,r.label,r.days,g.label,g.days
         FROM {table}${run}_combined c
         JOIN {table}${run}_red r ON c.id=r.id
@@ -153,19 +165,22 @@ def collect():
     output, audit = [], []
     for i, *fields in rows:
         votes = [(fields[j], float(fields[j+1])) for j in (0, 2, 4)]
-        support = [sum(agree(a, b) for b in votes) for a in votes]
+        skipped = [int(i) in missing for missing in fallbacks]
+        valid = [v for v, skip in zip(votes, skipped) if not skip]
+        support = [0 if skip else sum(agree(a, b) for b in valid)
+                   for a, skip in zip(votes, skipped)]
         winner = support.index(max(support))
         name = f"target_{i}"
         output.append([name, *votes[winner]])
-        audit.append([name, *fields, MODES[winner], max(support)])
+        audit.append([name, *fields, MODES[winner], max(support), *skipped[1:]])
     columns = [f"{m}_{k}" for m in MODES for k in ("label", "days")]
     for filename, header, data in [
-        ("comparison.csv", ["target_name", *columns, "chosen", "support"], audit),
+        ("comparison.csv", ["target_name", *columns, "chosen", "support", "red_fallback", "green_fallback"], audit),
         ("output.csv", HEADER, output),
     ]:
         with (args.out / filename).open("x", newline="") as f:
             csv.writer(f).writerows([header, *data])
-    print("Targets with no agreeing pair:", sum(r[-1] == 1 for r in audit))
+    print("Targets with no agreeing pair:", sum(r[8] == 1 for r in audit))
     print("Saved", args.out)
 
 
@@ -179,9 +194,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     run = "stars_" + uuid4().hex[:10]
     table = run + "_curves"
-    args.out.mkdir(parents=True, exist_ok=False)
+    signal.signal(signal.SIGTERM, terminate)
     print("Run", run, flush=True)
     sql("SELECT 1")
+    args.out.mkdir(parents=True, exist_ok=False)
     with ThreadPoolExecutor(8) as pool:
         curves = list(pool.map(read_curve, IDS))
     sql(f"CREATE TABLE {table} (id bigint PRIMARY KEY, samples text, label text, days double precision)")
@@ -191,7 +207,9 @@ if __name__ == "__main__":
     point = fork("point", "main")
     print(point)
     key = re.search(r"fork_point_id (\S+)", point).group(1)
-    print(fork("children", key, "--names", ",".join(f"{run}_{m}" for m in MODES)))
-    with ThreadPoolExecutor(3) as pool:
-        list(pool.map(worker, MODES))
-    collect()
+    try:
+        print(fork("children", key, "--names", ",".join(f"{run}_{m}" for m in MODES)))
+        collect(run_workers(3, worker, MODES))
+    except BaseException:
+        fork("discard-cohort", key)
+        raise

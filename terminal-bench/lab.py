@@ -5,7 +5,8 @@ import json
 import math
 import re
 import subprocess
-from concurrent.futures import ThreadPoolExecutor
+import signal
+from runner_lifecycle import run_workers, terminate
 from pathlib import Path
 from uuid import uuid4
 
@@ -16,11 +17,11 @@ class Lab:
     def __init__(self, args):
         self.args = args
         self.out = args.out
-        self.out.mkdir(parents=True, exist_ok=False)
         self.run = "meter_" + uuid4().hex[:10]
         self.table = self.run + "_audit"
         self.real = bool(args.data or args.download)
         self.sql("SELECT 1")
+        self.out.mkdir(parents=True, exist_ok=False)
         if args.download:
             args.data = self.out / "data"
             fetch(args.data)
@@ -91,8 +92,11 @@ class Lab:
         if chosen:
             ids = ",".join(map(str, sorted(chosen)))
             self.sql(f"UPDATE {self.table} SET flagged=1 WHERE id IN ({ids})", branch)
-        if self.flags(branch) != chosen:
-            raise RuntimeError("Child write mismatch")
+        observed = self.flags(branch)
+        if observed != chosen:
+            raise RuntimeError(f"Child write mismatch on {branch}: "
+                               f"missing={sorted(chosen - observed)}, "
+                               f"unexpected={sorted(observed - chosen)}")
         return chosen
 
     def flags(self, branch):
@@ -111,8 +115,7 @@ class Lab:
         return result
 
     def parallel(self, jobs):
-        with ThreadPoolExecutor(self.args.workers) as pool:
-            results = list(pool.map(lambda job: self.decide(*job), jobs))
+        results = run_workers(self.args.workers, lambda job: self.decide(*job), jobs)
         branches = [job[0] for job in jobs]
         observed = self.compare(branches)
         if [observed[b] for b in branches] != results:
@@ -150,6 +153,7 @@ def main(example):
     src.add_argument("--download", action="store_true")
     if example.__name__ == "rollouts":
         p.add_argument("--count", type=int, default=32, choices=range(2, 129), metavar="2..128")
+    signal.signal(signal.SIGTERM, terminate)
     lab = Lab(p.parse_args())
     try:
         summary = example(lab)

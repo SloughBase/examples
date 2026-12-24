@@ -8,14 +8,22 @@ Each benchmark has its own top-level directory. Start with [Terminal-Bench](term
 
 | Example inside terminal-bench | What you can try |
 | --- | --- |
-| [science-swarm](terminal-bench/science-swarm/README.md) | Combine four specialist analyses into one submission |
-| [rl-rollouts](terminal-bench/rl-rollouts/README.md) | Score 32 attempts independently from one checkpoint |
+| [science-swarm](terminal-bench/science-swarm/README.md) | Compare overlapping specialist decisions into one submission |
+| [rl-rollouts](terminal-bench/rl-rollouts/README.md) | Sweep 32 decision thresholds from one checkpoint |
 | [checkpoint-replay](terminal-bench/checkpoint-replay/README.md) | Recover an earlier database state and compare two continuations |
 | [variable-star](terminal-bench/variable-star/README.md) | Compare three astronomical period searches with cross-branch SQL |
 
 ## First run
 
-Install the SloughBase CLI and server from the [SloughBase project](https://github.com/SloughBase/SloughBase). Put the `slough` binary and PostgreSQL's `psql` client on PATH. The meter examples use Python 3.10+ and the standard library. No model credentials or dataset downloads are needed for the fixture.
+The [SloughBase source repository](https://github.com/SloughBase/SloughBase) is currently private. You need access to that repository or an existing build of `slough`. Public onboarding depends on a public source release or a downloadable binary.
+
+With Rust installed, run this command at the root of your SloughBase checkout.
+
+```sh
+cargo install --locked --path crates/slough-cli
+```
+
+Put the `slough` binary and PostgreSQL's `psql` client on PATH. The meter examples use Python 3.10+ and the standard library. No model credentials or dataset downloads are needed for the fixture.
 
 Start a dedicated server in an empty directory. Use a disposable instance because the examples write to main and fork the whole database.
 

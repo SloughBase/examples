@@ -7,7 +7,7 @@ python3 run.py --out ../runs/replay
 cat ../runs/replay/comparison.json
 ```
 
-The environment saves a fork point after preprocessing. An intentionally faulty worker then flags every candidate. Only after verifying that write does the runner create two more children from the saved point. Each checks that it inherited the original clean rows.
+The environment saves a fork point after preprocessing. An intentionally faulty worker then flags every candidate. The runner commits a marker on main by flagging candidate 1, then creates two more children from the saved point. Forking current main would expose that flag and fail the test. The runner checks the marker again and clears it after the replay. Each checks that it inherited the original clean rows.
 
 | Branch suffix | Decision | Fixture flags |
 | --- | --- | ---: |
