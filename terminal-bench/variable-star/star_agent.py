@@ -1,0 +1,43 @@
+"""Host-side Harbor adapter for variable-star-vetting only."""
+import os
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from harbor.agents.base import BaseAgent
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from runner_lifecycle import run_group
+
+
+class StarSwarm(BaseAgent):
+    @staticmethod
+    def name():
+        return "slough-stars"
+
+    def version(self):
+        return "0.1.0"
+
+    async def setup(self, environment):
+        pass
+
+    async def run(self, instruction, environment, context):
+        if "target_" not in instruction or "/root/results/output.csv" not in instruction:
+            raise ValueError("Expected the variable-star-vetting task")
+        with TemporaryDirectory() as tmp:
+            data = Path(tmp) / "data"
+            await environment.download_dir("/root/data", data)
+            if (data / "data").is_dir():
+                data = data / "data"
+            out = Path(tmp) / "run"
+            cmd = ["uv", "run", str(Path(__file__).with_name("swarm.py").resolve()),
+                   "--data", str(data), "--out", str(out),
+                   "--port", os.getenv("STARS_PG_PORT", "5433"),
+                   "--http", os.getenv("STARS_HTTP_PORT", "8080")]
+            if os.getenv("STARS_AGENT"):
+                cmd.extend(["--agent", os.environ["STARS_AGENT"]])
+            self.logs_dir.mkdir(exist_ok=True, parents=True)
+            with (self.logs_dir / "swarm.log").open("w") as log:
+                await run_group(cmd, log)
+            (self.logs_dir / "comparison.csv").write_bytes((out / "comparison.csv").read_bytes())
+            await environment.upload_file(out / "output.csv", "/root/results/output.csv")
