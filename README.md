@@ -23,11 +23,11 @@ Start a dedicated server. Use a disposable instance because the examples write t
 cd "$(mktemp -d)"
 openssl rand -hex 16 > slough-password
 chmod 644 slough-password
-docker run -d --name slough-examples \
+docker run -d --pull always --name slough-examples \
   -p 127.0.0.1:5433:5433 -p 127.0.0.1:8080:8080 \
   -e SLOUGH__SERVER__HTTP_BEHIND_PROXY=true \
   -v "$PWD/slough-password:/run/secrets/slough-password:ro" \
-  ghcr.io/sloughbase/sloughbase:1.0.0-preview.2
+  ghcr.io/sloughbase/sloughbase:latest
 until curl -fs http://127.0.0.1:8080/ready; do sleep 1; done
 ```
 
