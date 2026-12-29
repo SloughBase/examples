@@ -4,14 +4,7 @@ The [variable-star-vetting task](https://github.com/harbor-framework/terminal-be
 
 ## Try it locally
 
-Put `slough` (tested with a local pre-release build), `psql` and `uv` on PATH. Use a **dedicated, disposable local server**. Every run adds a table on main and forks the entire database. The default local setup assumes trusted clients. In one terminal run
-
-```sh
-cd "$(mktemp -d)"
-slough server
-```
-
-In another terminal, from this example directory, run
+Follow the [server setup](../../README.md#first-run) first, and put `uv` on PATH. Use a **dedicated, disposable local server**. Every run adds a table on main and forks the entire database. In the shell with the credentials, from this example directory, run
 
 ```sh
 uv run swarm.py --out trial-01
@@ -26,7 +19,7 @@ The script downloads only the 100 public input files at the pinned v0.1.0 revisi
 3. Run the printed cross-branch SQL join from main. Check all 100 IDs and verify the prediction columns on main stayed empty.
 4. Pick the candidate with the most support per star. The built-in red and green workers fall back to combined data below 30 observations. The red_fallback and green_fallback columns record these copies, which cannot vote or win. External launchers provide their own predictions and are treated as separate votes. Support includes the eligible candidate itself and candidates with matching class and period within 2% relative to the larger period. Ties favor combined, then red, then green. Inspect support 1 first. Agreement does not establish accuracy.
 
-`output.csv` is the submission. `comparison.csv` records all votes and the chosen worker. Reuse the printed SQL in psql to investigate individual targets. The branches remain available until you retire the disposable database. Stop the server with Ctrl-C when finished.
+`output.csv` is the submission. `comparison.csv` records all votes and the chosen worker. Reuse the printed SQL in psql to investigate individual targets. The branches remain available until you retire the disposable database.
 
 ## Bring your own agents
 

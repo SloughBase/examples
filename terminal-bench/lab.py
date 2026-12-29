@@ -54,7 +54,7 @@ class Lab:
 
     def fork(self, *cmd):
         return subprocess.check_output(
-            ["slough", "fork", *cmd, "--http", f"127.0.0.1:{self.args.http}"], text=True)
+            ["slough", "fork", *cmd, "--host", f"127.0.0.1:{self.args.http}"], text=True)
 
     def children(self, names):
         branches = [f"{self.run}_{name}" for name in names]

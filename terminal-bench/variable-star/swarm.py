@@ -68,7 +68,7 @@ def sql(query, branch="main"):
 
 def fork(*command):
     return subprocess.check_output(
-        ["slough", "fork", *command, "--http", f"127.0.0.1:{args.http}"], text=True
+        ["slough", "fork", *command, "--host", f"127.0.0.1:{args.http}"], text=True
     )
 
 
