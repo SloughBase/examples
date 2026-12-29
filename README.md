@@ -15,30 +15,45 @@ Each benchmark has its own top-level directory. Start with [Terminal-Bench](term
 
 ## First run
 
-The [SloughBase source repository](https://github.com/SloughBase/SloughBase) is currently private. You need access to that repository or an existing build of `slough`. Public onboarding depends on a public source release or a downloadable binary.
+You need Docker, PostgreSQL's `psql` client and `curl`. The meter examples use Python 3.10+ and the standard library. No model credentials or dataset downloads are needed for the fixture.
 
-With Rust installed, run this command at the root of your SloughBase checkout.
+Install `slough`, SloughBase's command line, on Linux or macOS. If the script says that its directory is not on your PATH, add it.
 
 ```sh
-cargo install --locked --path crates/slough-cli
+curl -fsSL https://docs.sloughbase.com/install.sh | sh
 ```
 
-Put the `slough` binary and PostgreSQL's `psql` client on PATH. The meter examples use Python 3.10+ and the standard library. No model credentials or dataset downloads are needed for the fixture.
-
-Start a dedicated server in an empty directory. Use a disposable instance because the examples write to main and fork the whole database.
+Start a dedicated server. Use a disposable instance because the examples write to main and fork the whole database. The ports stay on this machine.
 
 ```sh
 cd "$(mktemp -d)"
-slough server
+openssl rand -hex 16 > slough-password
+chmod 644 slough-password
+docker run -d --name slough-examples \
+  -p 127.0.0.1:5433:5433 -p 127.0.0.1:8080:8080 \
+  -e SLOUGH__SERVER__HTTP_BEHIND_PROXY=true \
+  -v "$PWD/slough-password:/run/secrets/slough-password:ro" \
+  ghcr.io/sloughbase/sloughbase:1.0.0-preview.2
+until curl -fs http://127.0.0.1:8080/ready; do sleep 1; done
 ```
 
-In another terminal at the repository root, run
+In the same directory, give your shell the credentials. The examples pass them on to `psql` and `slough`. The token lasts a day.
+
+```sh
+export PGUSER=slough PGPASSWORD="$(cat slough-password)"
+export SLOUGH_TOKEN="$(slough token create examples --ttl-s 86400 \
+  --user slough --user-password-file slough-password)"
+```
+
+In the same shell, at the root of this repository, run
 
 ```sh
 python3 terminal-bench/science-swarm/run.py --out terminal-bench/runs/first
 cat terminal-bench/runs/first/flagged_rows.csv
 ```
 
-Expect six accepted fixture records. Use a new output directory for each run. Stop the server with Ctrl-C when finished. The database stays in the temporary directory until removed.
+Expect six accepted fixture records. Use a new output directory for each run. When finished, remove the server and its data with `docker rm --force --volumes slough-examples`.
+
+With a `slough` that contains the server, built from source, `slough server` in an empty directory does instead of the container. It listens on this machine only and asks for no credentials.
 
 See the [benchmark guide](terminal-bench/README.md) for live data, custom agents, branch inspection, and tests. New benchmark examples should live in a sibling directory with their own setup guide and runnable entry points.

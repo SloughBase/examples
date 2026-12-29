@@ -1,6 +1,6 @@
 # Terminal-Bench Science with SloughBase
 
-Follow the [server setup](../README.md) first. Run the commands below from this directory. Each example can run independently.
+Follow the [server setup](../README.md#first-run) first. Run the commands below from this directory, in the shell with the credentials. Each example can run independently.
 
 ```sh
 python3 science-swarm/run.py --out runs/team
